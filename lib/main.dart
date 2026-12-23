@@ -95,16 +95,16 @@ class MyApp extends StatelessWidget {
 
     final groupRepository = GroupRepositoryImpl(groupsDao: groupsDao);
 
-    final balanceBloc = BalanceBloc(balanceRepository: balanceRepository);
-
     return MultiBlocProvider(
       providers: [
         BlocProvider(create: (_) => UserBloc(userRepository: userRepository)),
-        BlocProvider.value(value: balanceBloc),
         BlocProvider(
-          create: (_) => TransactionBloc(
+          create: (_) => BalanceBloc(balanceRepository: balanceRepository),
+        ),
+        BlocProvider(
+          create: (context) => TransactionBloc(
             transactionRepository: transactionRepository,
-            balanceBloc: balanceBloc,
+            balanceBloc: context.read<BalanceBloc>(),
           ),
         ),
         BlocProvider(

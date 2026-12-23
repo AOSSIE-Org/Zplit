@@ -63,9 +63,15 @@ Zplit's Core Features are — **expense tracking**, **group management**, and **
 
 - Flutter
 - FL Chart
-- State Management - Riverpod
-- Storage - Hive/Drift
+- State management with Bloc (`flutter_bloc`)
+- Local storage with Drift (SQLite)
 - P2P Methods - WiFi Direct, Bluetooth, NFC plugins
+
+Balance, Group, Transaction, and User each use a Bloc with feature-specific
+events and states. Widgets dispatch events and render states. Each Bloc calls
+a repository interface in `lib/domain/repositories`, and its implementation in
+`lib/data` reads and writes SQLite through the Drift DAOs. `lib/main.dart`
+connects the repositories to the Blocs with `MultiBlocProvider`.
 
 ### Blockchain
 
