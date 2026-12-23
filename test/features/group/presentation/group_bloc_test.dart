@@ -3,9 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:zplit/domain/models/group/group_model.dart';
 import 'package:zplit/domain/repositories/group/group_repository.dart';
-import 'package:zplit/ui/group/view_model/group_bloc.dart';
-import 'package:zplit/ui/group/view_model/group_event.dart';
-import 'package:zplit/ui/group/view_model/group_state.dart';
+import 'package:zplit/ui/group/view_models/group_bloc.dart';
+import 'package:zplit/ui/group/view_models/group_event.dart';
+import 'package:zplit/ui/group/view_models/group_state.dart';
 
 class MockGroupRepository extends Mock implements GroupRepository {}
 
@@ -121,6 +121,47 @@ void main() {
         UpsertGroup(name: 'New Group', description: 'desc', users: ['alice']),
       ),
       expect: () => [isA<GroupLoading>(), isA<GroupLoaded>()],
+    );
+
+    blocTest<GroupBloc, GroupState>(
+      'updates the existing group and emits the refreshed list',
+      build: () {
+        when(
+          () => mockRepository.upsertGroup(
+            id: '1',
+            name: 'Updated trip',
+            users: ['alice'],
+          ),
+        ).thenAnswer((_) async {});
+        when(() => mockRepository.getAllGroups()).thenAnswer(
+          (_) async => [
+            GroupModel(id: '1', name: 'Updated trip', users: ['alice']),
+          ],
+        );
+        return groupBloc;
+      },
+      act: (bloc) => bloc.add(
+        UpsertGroup(id: '1', name: 'Updated trip', users: ['alice']),
+      ),
+      expect: () => [
+        isA<GroupLoading>(),
+        isA<GroupLoaded>()
+            .having((state) => state.groups.single.id, 'group ID', '1')
+            .having(
+              (state) => state.groups.single.name,
+              'group name',
+              'Updated trip',
+            ),
+      ],
+      verify: (_) {
+        verify(
+          () => mockRepository.upsertGroup(
+            id: '1',
+            name: 'Updated trip',
+            users: ['alice'],
+          ),
+        ).called(1);
+      },
     );
   });
 
