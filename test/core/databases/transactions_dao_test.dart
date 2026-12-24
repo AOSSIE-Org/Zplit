@@ -117,5 +117,38 @@ void main() {
       final tx = await dao.getById('tx_1');
       expect(tx!.status, TransactionStatus.partiallySigned);
     });
+
+    test(
+      'insertOrIgnore keeps the stored transaction for a known id',
+      () async {
+        await dao.insert(
+          TransactionsTableCompanion(
+            id: Value('tx_1'),
+            fromUserPublicKey: Value('pk_alice'),
+            toUserPublicKey: Value('pk_bob'),
+            amount: Value(BigInt.from(15)),
+            currency: Value('USD'),
+            status: Value(TransactionStatus.signed),
+            receiverSignature: Value('0xreceiver'),
+          ),
+        );
+
+        await dao.insertOrIgnore(
+          TransactionsTableCompanion(
+            id: Value('tx_1'),
+            fromUserPublicKey: Value('pk_alice'),
+            toUserPublicKey: Value('pk_bob'),
+            amount: Value(BigInt.from(99)),
+            currency: Value('USD'),
+            status: Value(TransactionStatus.unsigned),
+          ),
+        );
+
+        final tx = await dao.getById('tx_1');
+        expect(tx!.status, TransactionStatus.signed);
+        expect(tx.amount, BigInt.from(15));
+        expect(tx.receiverSignature, '0xreceiver');
+      },
+    );
   });
 }

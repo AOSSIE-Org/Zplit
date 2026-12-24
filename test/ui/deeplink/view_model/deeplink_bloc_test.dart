@@ -5,6 +5,7 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:zplit/domain/models/user/user_model.dart';
 import 'package:zplit/domain/repositories/transaction/transaction_repository.dart';
 import 'package:zplit/domain/repositories/user/user_repository.dart';
 // DeepLinkEvent / DeepLinkState are `part of` this file, so this one import
@@ -54,6 +55,10 @@ void main() {
 
     // No local user by default, so the "is this my own invite?" check passes.
     when(() => userRepo.getCurrentUser()).thenAnswer((_) async => null);
+    // No saved contacts by default.
+    when(
+      () => userRepo.getUserByPublicKey(any()),
+    ).thenAnswer((_) async => null);
     when(
       () => userRepo.upsertUser(
         publicKey: any(named: 'publicKey'),
@@ -264,6 +269,38 @@ void main() {
             publicKey: 'user-1',
             displayName: 'user-1',
             cryptoAddress: '',
+            profilePicture: null,
+            defaultCurrency: 'INR',
+          ),
+        ).called(1);
+      },
+    );
+
+    blocTest<DeepLinkBloc, DeepLinkState>(
+      'keeps the saved wallet address when an invite reuses a contact id',
+      setUp: () {
+        when(() => userRepo.getUserByPublicKey('user-1')).thenAnswer(
+          (_) async => const UserModel(
+            publicKey: 'user-1',
+            displayName: 'Alex',
+            cryptoAddress: '0xsaved',
+            defaultCurrency: 'INR',
+          ),
+        );
+      },
+      build: buildBloc,
+      act: (bloc) => bloc.add(
+        BluetoothInviteReceived(
+          jsonEncode({'id': 'user-1', 'name': 'Alex', 'addr': '0xother'}),
+        ),
+      ),
+      expect: () => [isA<DeepLinkLoading>(), isA<InviteHandled>()],
+      verify: (_) {
+        verify(
+          () => userRepo.upsertUser(
+            publicKey: 'user-1',
+            displayName: 'Alex',
+            cryptoAddress: '0xsaved',
             profilePicture: null,
             defaultCurrency: 'INR',
           ),

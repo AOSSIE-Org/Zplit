@@ -203,12 +203,18 @@ class DeepLinkBloc extends Bloc<DeepLinkEvent, DeepLinkState> {
       return;
     }
 
+    // Invites are not signed, so never let one replace the wallet address
+    // already saved for a contact (it is used in settle-up payment links).
+    final existing = await _userRepository.getUserByPublicKey(id);
+    final savedAddr = existing?.cryptoAddress;
+    final keepSavedAddr = savedAddr != null && savedAddr.isNotEmpty;
+
     final savedPicturePath = await _savePictureIfPresent(picBase64, id);
 
     await _userRepository.upsertUser(
       publicKey: id,
       displayName: name,
-      cryptoAddress: addr,
+      cryptoAddress: keepSavedAddr ? savedAddr : addr,
       profilePicture: savedPicturePath,
       defaultCurrency: 'INR',
     );
