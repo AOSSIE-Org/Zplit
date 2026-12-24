@@ -20,6 +20,7 @@ void main() {
     serviceEvents = StreamController<ZplitBtEvent>.broadcast();
 
     when(() => mockService.events).thenAnswer((_) => serviceEvents.stream);
+    when(() => mockService.ensureServicesEnabled()).thenAnswer((_) async => true);
     when(() => mockService.stopAll()).thenAnswer((_) async {});
     when(() => mockService.dispose()).thenAnswer((_) {});
     when(() => mockService.startAdvertising(any())).thenAnswer((_) async {});
@@ -79,6 +80,61 @@ void main() {
         verifyNever(() => mockService.startAdvertising(any()));
         verifyNever(() => mockService.startDiscovery(any()));
       },
+    );
+
+    blocTest<BluetoothBloc, BluetoothState>(
+      'sets errorMessage and stays disabled when required services are off',
+      setUp: () {
+        when(
+          () => mockService.ensurePermissions(),
+        ).thenAnswer((_) async => true);
+        when(
+          () => mockService.ensureServicesEnabled(),
+        ).thenAnswer((_) async => false);
+      },
+      build: buildBloc,
+      act: (bloc) => bloc.add(const BluetoothToggled(true, 'Alex')),
+      expect: () => [
+        const BluetoothState(
+          enabled: false,
+          permissionDenied: false,
+          errorMessage:
+              'Please enable Bluetooth, Location, and Wi-Fi to use Nearby pairing.',
+        ),
+      ],
+      verify: (_) {
+        verify(() => mockService.ensurePermissions()).called(1);
+        verify(() => mockService.ensureServicesEnabled()).called(1);
+        verifyNever(() => mockService.startAdvertising(any()));
+        verifyNever(() => mockService.startDiscovery(any()));
+      },
+    );
+
+    blocTest<BluetoothBloc, BluetoothState>(
+      'clears and re-emits errorMessage on repeated toggle when services stay off',
+      setUp: () {
+        when(
+          () => mockService.ensurePermissions(),
+        ).thenAnswer((_) async => true);
+        when(
+          () => mockService.ensureServicesEnabled(),
+        ).thenAnswer((_) async => false);
+      },
+      build: buildBloc,
+      seed: () => const BluetoothState(
+        errorMessage:
+            'Please enable Bluetooth, Location, and Wi-Fi to use Nearby pairing.',
+      ),
+      act: (bloc) => bloc.add(const BluetoothToggled(true, 'Alex')),
+      expect: () => [
+        const BluetoothState(errorMessage: null),
+        const BluetoothState(
+          enabled: false,
+          permissionDenied: false,
+          errorMessage:
+              'Please enable Bluetooth, Location, and Wi-Fi to use Nearby pairing.',
+        ),
+      ],
     );
 
     blocTest<BluetoothBloc, BluetoothState>(
