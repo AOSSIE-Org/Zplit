@@ -44,7 +44,9 @@ class TransactionsDao extends DatabaseAccessor<AppDatabase>
   }
 
   Future<void> insertOrIgnore(TransactionsTableCompanion companion) {
-    return into(transactionsTable).insertOnConflictUpdate(companion);
+    return into(
+      transactionsTable,
+    ).insert(companion, mode: InsertMode.insertOrIgnore);
   }
 
   Future<void> updateStatus(
