@@ -108,6 +108,8 @@ class TransactionRepositoryImpl implements TransactionRepository {
   Future<void> acceptTransaction({required String transactionId}) async {
     final existing = await _transactionsDao.getById(transactionId);
     if (existing == null) throw Exception('Transaction not found');
+    // Already accepted: do not add the amount to the balance again.
+    if (existing.status == TransactionStatus.signed) return;
 
     final counterpartyKey = existing.fromUserPublicKey;
 
@@ -169,7 +171,8 @@ class TransactionRepositoryImpl implements TransactionRepository {
     if (outcome != 'accepted') return;
 
     final existing = await _transactionsDao.getById(transactionId);
-    if (existing == null) {
+    // Unknown, or already accepted: a repeated ack must not move the balance.
+    if (existing == null || existing.status == TransactionStatus.signed) {
       return;
     }
 
