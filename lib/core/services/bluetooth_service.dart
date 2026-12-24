@@ -1,5 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
+import 'package:device_info_plus/device_info_plus.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_p2p_connection/flutter_p2p_connection.dart';
 import 'package:nearby_connections/nearby_connections.dart';
 import 'package:permission_handler/permission_handler.dart';
 
@@ -67,29 +71,100 @@ class BtTransferProgress extends ZplitBtEvent {
   BtTransferProgress(this.endpointId, this.progress);
 }
 
+typedef PermissionRequester =
+    Future<Map<Permission, PermissionStatus>> Function(
+      List<Permission> permissions,
+    );
+
 class BluetoothTransportService {
-  final Nearby _nearby = Nearby();
+  final Nearby _nearby;
+  final DeviceInfoPlugin _deviceInfo;
+  final bool _isAndroid;
+  final PermissionRequester _requestPermissions;
+  final FlutterP2pHost? _serviceProbe;
   final _controller = StreamController<ZplitBtEvent>.broadcast();
   Stream<ZplitBtEvent> get events => _controller.stream;
 
   bool _advertising = false;
   bool _discovering = false;
 
+  BluetoothTransportService({
+    Nearby? nearby,
+    DeviceInfoPlugin? deviceInfo,
+    bool? isAndroid,
+    PermissionRequester? requestPermissions,
+    FlutterP2pHost? serviceProbe,
+  }) : _nearby = nearby ?? Nearby(),
+       _deviceInfo = deviceInfo ?? DeviceInfoPlugin(),
+       _isAndroid = isAndroid ?? Platform.isAndroid,
+       _requestPermissions =
+           requestPermissions ?? ((permissions) => permissions.request()),
+       _serviceProbe = serviceProbe;
+
+  /// Returns the runtime permissions required for Nearby Connections at [sdkInt].
+  @visibleForTesting
+  static List<Permission> permissionsForAndroidSdk(int sdkInt) {
+    if (sdkInt >= 33) {
+      // Android 13+: NEARBY_WIFI_DEVICES is required alongside BLE + location.
+      return const [
+        Permission.bluetoothAdvertise,
+        Permission.bluetoothConnect,
+        Permission.bluetoothScan,
+        Permission.locationWhenInUse,
+        Permission.nearbyWifiDevices,
+      ];
+    }
+    if (sdkInt >= 31) {
+      // Android 12 (API 31-32): NEARBY_WIFI_DEVICES does not exist yet.
+      return const [
+        Permission.bluetoothAdvertise,
+        Permission.bluetoothConnect,
+        Permission.bluetoothScan,
+        Permission.locationWhenInUse,
+      ];
+    }
+    // Android 11 and below (API <= 30): BLUETOOTH/BLUETOOTH_ADMIN are install-time.
+    return const [Permission.locationWhenInUse];
+  }
+
   /// Requests every permission Nearby Connections needs at runtime.
   /// Returns false if the user denies something required — surface this
   /// as BluetoothPermissionDenied in the bloc rather than silently failing.
   Future<bool> ensurePermissions() async {
-    final statuses = await [
-      Permission.bluetoothAdvertise,
-      Permission.bluetoothConnect,
-      Permission.bluetoothScan,
-      Permission.locationWhenInUse,
-      Permission.nearbyWifiDevices,
-    ].request();
+    final List<Permission> permissions;
+    if (_isAndroid) {
+      final androidInfo = await _deviceInfo.androidInfo;
+      permissions = permissionsForAndroidSdk(androidInfo.version.sdkInt);
+    } else {
+      permissions = const [Permission.bluetooth];
+    }
+
+    final statuses = await _requestPermissions(permissions);
 
     return statuses.values.every(
       (s) => s.isGranted || s.isLimited || s == PermissionStatus.provisional,
     );
+  }
+
+  /// Checks whether Wi-Fi, Location, and Bluetooth are enabled and prompts the
+  /// user to enable any that are off. Returns true only if all are enabled.
+  Future<bool> ensureServicesEnabled() async {
+    if (!_isAndroid) return true;
+
+    final probe = _serviceProbe ?? FlutterP2pHost();
+    if (!await probe.checkWifiEnabled()) {
+      await probe.enableWifiServices();
+    }
+    if (!await probe.checkLocationEnabled()) {
+      await probe.enableLocationServices();
+    }
+    if (!await probe.checkBluetoothEnabled()) {
+      await probe.enableBluetoothServices();
+    }
+
+    return await probe.checkWifiEnabled() &&
+        await probe.checkLocationEnabled() &&
+        await probe.checkBluetoothEnabled();
   }
 
   /// Makes this device discoverable so others can find and connect to it.

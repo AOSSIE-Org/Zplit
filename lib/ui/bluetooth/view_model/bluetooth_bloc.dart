@@ -39,9 +39,26 @@ class BluetoothBloc extends Bloc<BluetoothEvent, BluetoothState> {
       return;
     }
 
+    if (state.errorMessage != null) {
+      emit(state.copyWith(clearError: true));
+    }
+
     final granted = await _service.ensurePermissions();
     if (!granted) {
       emit(state.copyWith(permissionDenied: true, enabled: false));
+      return;
+    }
+
+    final servicesEnabled = await _service.ensureServicesEnabled();
+    if (!servicesEnabled) {
+      emit(
+        state.copyWith(
+          enabled: false,
+          permissionDenied: false,
+          errorMessage:
+              'Please enable Bluetooth, Location, and Wi-Fi to use Nearby pairing.',
+        ),
+      );
       return;
     }
 
