@@ -1,15 +1,14 @@
-class BalanceModel {
-  final String userPublicKey;
-  final int netAmount;
-  final String currency;
-  final String? signed;
-  final DateTime updatedAt;
+import 'package:freezed_annotation/freezed_annotation.dart';
 
-  const BalanceModel({
-    required this.userPublicKey,
-    required this.netAmount,
-    required this.currency,
-    this.signed,
-    required this.updatedAt,
-  });
+part 'balance_model.freezed.dart';
+
+@freezed
+abstract class BalanceModel with _$BalanceModel {
+  const factory BalanceModel({
+    required String userPublicKey,
+    required int netAmount,
+    required String currency,
+    String? signed,
+    required DateTime updatedAt,
+  }) = _BalanceModel;
 }

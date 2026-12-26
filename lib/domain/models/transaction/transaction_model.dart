@@ -1,29 +1,21 @@
+import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:zplit/core/database/tables/transactions_table.dart';
 
-class TransactionModel {
-  final String id;
-  final String fromUserPublicKey;
-  final String toUserPublicKey;
-  final BigInt amount;
-  final String currency;
-  final TransactionStatus status;
-  final String? description;
-  final String? tag;
-  final DateTime createdAt;
-  final String? senderSignature;
-  final String? receiverSignature;
+part 'transaction_model.freezed.dart';
 
-  const TransactionModel({
-    required this.id,
-    required this.fromUserPublicKey,
-    required this.toUserPublicKey,
-    required this.amount,
-    required this.currency,
-    required this.status,
-    this.description,
-    this.tag,
-    required this.createdAt,
-    this.senderSignature,
-    this.receiverSignature,
-  });
+@freezed
+abstract class TransactionModel with _$TransactionModel {
+  const factory TransactionModel({
+    required String id,
+    required String fromUserPublicKey,
+    required String toUserPublicKey,
+    required BigInt amount,
+    required String currency,
+    required TransactionStatus status,
+    String? description,
+    String? tag,
+    required DateTime createdAt,
+    String? senderSignature,
+    String? receiverSignature,
+  }) = _TransactionModel;
 }
