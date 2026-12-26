@@ -1,13 +1,13 @@
-class GroupModel {
-  final String id;
-  final String name;
-  final String? description;
-  final List<String> users;
+import 'package:freezed_annotation/freezed_annotation.dart';
 
-  const GroupModel({
-    required this.id,
-    required this.name,
-    this.description,
-    required this.users,
-  });
+part 'group_model.freezed.dart';
+
+@freezed
+abstract class GroupModel with _$GroupModel {
+  const factory GroupModel({
+    required String id,
+    required String name,
+    String? description,
+    required List<String> users,
+  }) = _GroupModel;
 }

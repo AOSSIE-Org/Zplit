@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:zplit/routing/App_router.dart';
 import 'package:zplit/domain/models/user/user_model.dart';
+import 'package:zplit/domain/models/wallet/wallet_details.dart';
 import 'package:zplit/ui/group/widgets/manage_groups_screen.dart';
 
 import 'package:zplit/ui/users/view_model/user_bloc.dart';
@@ -18,7 +19,7 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  String? _address;
+  WalletDetails? _wallet;
 
   String? _checkedPicturePath;
   bool _profilePictureExists = false;
@@ -32,7 +33,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _loadAddress() async {
     const storage = FlutterSecureStorage();
     final address = await storage.read(key: 'evm_address');
-    if (mounted) setState(() => _address = address);
+    if (mounted && address != null) {
+      setState(() => _wallet = WalletDetails(address: address));
+    }
   }
 
   Future<void> _refreshProfilePicture(String? path) async {
@@ -49,8 +52,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   UserModel? _findCurrentUser(UserState userState) {
-    if (userState is! UserLoaded || _address == null) return null;
-    final matches = userState.users.where((u) => u.publicKey == _address);
+    final wallet = _wallet;
+    if (userState is! UserLoaded || wallet == null) return null;
+    final matches = userState.users.where((u) => u.publicKey == wallet.address);
     return matches.isNotEmpty ? matches.first : null;
   }
 
@@ -65,7 +69,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       arguments: {
         'id': me.publicKey,
         'name': me.displayName,
-        'address': _address ?? '',
+        'address': _wallet?.address ?? '',
       },
     );
   }
@@ -84,6 +88,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final userState = context.watch<UserBloc>().state;
     final me = _findCurrentUser(userState);
     final displayName = me?.displayName ?? 'My Profile';
+    final address = _wallet?.address;
 
     // FIX: kick off the async existence check here instead of calling
     // existsSync() inline — doesn't block this build, and only
@@ -168,8 +173,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    _address != null && _address!.length >= 10
-                        ? '${_address!.substring(0, 6)}...${_address!.substring(_address!.length - 4)}'
+                    address != null && address.length >= 10
+                        ? '${address.substring(0, 6)}...${address.substring(address.length - 4)}'
                         : '',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurface.withValues(

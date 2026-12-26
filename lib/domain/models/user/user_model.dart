@@ -1,15 +1,14 @@
-class UserModel {
-  final String publicKey;
-  final String displayName;
-  final String? cryptoAddress;
-  final String? profilePicture;
-  final String defaultCurrency;
+import 'package:freezed_annotation/freezed_annotation.dart';
 
-  const UserModel({
-    required this.publicKey,
-    required this.displayName,
-    this.cryptoAddress,
-    this.profilePicture,
-    required this.defaultCurrency,
-  });
+part 'user_model.freezed.dart';
+
+@freezed
+abstract class UserModel with _$UserModel {
+  const factory UserModel({
+    required String publicKey,
+    required String displayName,
+    String? cryptoAddress,
+    String? profilePicture,
+    required String defaultCurrency,
+  }) = _UserModel;
 }
